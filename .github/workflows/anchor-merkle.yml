@@ -29,5 +29,5 @@ jobs:
             git config user.name "apumia-notary-bot"
             git config user.email "notary@apumia.space"
             git add merkle-checkpoints.jsonl merkle-checkpoints.jsonl.tsr 2>/dev/null || git add merkle-checkpoints.jsonl
-            git commit -m "anchor(merkle+rfc3161): signed checkpoint" && git push
+            git diff --cached --quiet || (git commit -m "anchor(merkle+rfc3161): signed checkpoint" && git push)
           fi
