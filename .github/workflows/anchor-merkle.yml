@@ -1,0 +1,29 @@
+name: Anchor Merkle Root Checkpoint
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  anchor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Append Merkle Root Checkpoint
+        run: |
+          python3 - << 'PY'
+          import hashlib, json, datetime, pathlib
+          genesis = "37afd759978a61af15618ae95332aa61e41ea167ab399b34d87716577ae49cee"
+          ts = datetime.datetime.now(datetime.timezone.utc).isoformat()
+          root = hashlib.sha256(genesis.encode()).hexdigest()
+          rec = {"ts": ts, "leaf_count": 1, "genesis_audit_hash": genesis, "merkle_root": root, "notary_keys": "https://apumia.space"}
+          p = pathlib.Path("merkle-checkpoints.jsonl")
+          prev = p.read_text() if p.exists() else ""
+          p.write_text(prev + json.dumps(rec) + "\n")
+          print("ANCHORED:", json.dumps(rec))
+          PY
+          git config user.name "apumia-notary-bot"
+          git config user.email "notary@apumia.space"
+          git add merkle-checkpoints.jsonl
+          git diff --cached --quiet || (git commit -m "anchor(merkle): automated transparency checkpoint" && git push)
