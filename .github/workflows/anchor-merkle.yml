@@ -12,7 +12,7 @@ jobs:
           python3 - << 'PY'
           import hashlib, json, pathlib, urllib.request
           ep = "https://" + "apumia.space" + "/api/merkle-checkpoint"
-          cp = json.loads(urllib.request.urlopen(ep).read().decode())
+          cp = json.loads(urllib.request.urlopen(urllib.request.Request(ep,headers={"User-Agent":"apumia-transparency-log/1.0"})).read().decode())
           p = pathlib.Path("merkle-checkpoints.jsonl")
           lines = p.read_text().strip().splitlines() if p.exists() and p.read_text().strip() else []
           prev_hash = hashlib.sha256(lines[-1].encode()).hexdigest() if lines else "0" * 64
