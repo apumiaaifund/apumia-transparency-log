@@ -2,6 +2,7 @@ name: Anchor Signed Merkle & RFC3161 Checkpoint
 on:
   schedule: [{cron: '*/30 * * * *'}]
   workflow_dispatch:
+concurrency: {group: merkle-anchor, cancel-in-progress: false}
 permissions: {contents: write}
 jobs:
   anchor:
@@ -12,20 +13,21 @@ jobs:
           python3 - << 'PY'
           import hashlib, json, pathlib, urllib.request
           ep = "https://" + "apumia.space" + "/api/merkle-checkpoint"
-          cp = json.loads(urllib.request.urlopen(urllib.request.Request(ep,headers={"User-Agent":"apumia-transparency-log/1.0"})).read().decode())
+          cp = json.loads(urllib.request.urlopen(urllib.request.Request(ep, headers={"User-Agent": "apumia-transparency-log/1.0"}), timeout=20).read().decode())
+          root = cp["merkle_root"] if isinstance(cp["merkle_root"], list) else cp["merkle_root"]
           p = pathlib.Path("merkle-checkpoints.jsonl")
           lines = p.read_text().strip().splitlines() if p.exists() and p.read_text().strip() else []
           prev_hash = hashlib.sha256(lines[-1].encode()).hexdigest() if lines else "0" * 64
           last_obj = json.loads(lines[-1]) if lines else {}
-          if last_obj.get("merkle_root") == cp["merkle_root"] and last_obj.get("leaf_count") == cp["leaf_count"]:
+          if last_obj.get("merkle_root") == root and last_obj.get("leaf_count") == cp["leaf_count"]:
               print("NO_NEW_LEAVES_SKIP"); exit(0)
-          rec = {"ts": cp["ts"], "prev_checkpoint_hash": prev_hash, "leaf_count": cp["leaf_count"], "merkle_root": cp["merkle_root"], "kid": cp["kid"], "ed25519_sig": cp["ed25519_sig"]}
+          rec = {"ts": cp["ts"], "prev_checkpoint_hash": prev_hash, "leaf_count": cp["leaf_count"], "merkle_root": root, "kid": cp["kid"], "ed25519_sig": cp["ed25519_sig"]}
           p.write_text("\n".join(lines + [json.dumps(rec)]) + "\n")
-          print("NEW_SIGNED_CHECKPOINT:", json.dumps(rec))
           PY
-          openssl ts -query -data merkle-checkpoints.jsonl -no_nonce -sha256 -out /tmp/req.tsq && \
-          curl -fsS -H "Content-Type: application/timestamp-query" --data-binary @/tmp/req.tsq https://freetsa.org -o merkle-checkpoints.jsonl.tsr || true
-          git config user.name "apumia-notary-bot"
-          git config user.email "notary@apumia.space"
-          git add merkle-checkpoints.jsonl merkle-checkpoints.jsonl.tsr 2>/dev/null || git add merkle-checkpoints.jsonl
-          git diff --cached --quiet || (git commit -m "anchor(merkle+rfc3161): signed checkpoint" && git push)
+          if [ -n "$(git status --porcelain merkle-checkpoints.jsonl)" ]; then
+            openssl ts -query -data merkle-checkpoints.jsonl -no_nonce -sha256 -out /tmp/req.tsq && curl -fsS --max-time 15 -H "Content-Type: application/timestamp-query" --data-binary @/tmp/req.tsq https://freetsa.org -o merkle-checkpoints.jsonl.tsr || true
+            git config user.name "apumia-notary-bot"
+            git config user.email "notary@apumia.space"
+            git add merkle-checkpoints.jsonl merkle-checkpoints.jsonl.tsr 2>/dev/null || git add merkle-checkpoints.jsonl
+            git commit -m "anchor(merkle+rfc3161): signed checkpoint" && git push
+          fi
