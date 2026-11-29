@@ -25,7 +25,7 @@ jobs:
           p.write_text("\n".join(lines + [json.dumps(rec)]) + "\n")
           PY
           if [ -n "$(git status --porcelain merkle-checkpoints.jsonl)" ] || [ ! -s merkle-checkpoints.jsonl.tsr ]; then
-            openssl ts -query -data merkle-checkpoints.jsonl -no_nonce -sha256 -out /tmp/req.tsq && curl -fsS --max-time 15 -H "Content-Type: application/timestamp-query" --data-binary @/tmp/req.tsq :timestamp.digicert.com -o merkle-checkpoints.jsonl.tsr || true
+            openssl ts -query -data merkle-checkpoints.jsonl -cert -no_nonce -sha256 -out /tmp/req.tsq && curl -fsS --max-time 15 -H "Content-Type: application/timestamp-query" --data-binary @/tmp/req.tsq :timestamp.digicert.com -o merkle-checkpoints.jsonl.tsr || true
             git config user.name "apumia-notary-bot"
             git config user.email "notary@apumia.space"
             git add merkle-checkpoints.jsonl merkle-checkpoints.jsonl.tsr 2>/dev/null || git add merkle-checkpoints.jsonl
